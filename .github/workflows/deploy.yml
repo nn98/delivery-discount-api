@@ -18,11 +18,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      accept_fewer_brands:
-        description: "할인 브랜드가 줄어도 배포"
-        type: boolean
-        default: false
 
 jobs:
   build-and-deploy:
@@ -44,21 +39,15 @@ jobs:
       - name: Deploy (임시 인스턴스 교대, 무중단)
         # 2026-10-28: 재시작 때 약 5초 끊기던 것을 없앴다. 임시 인스턴스(8089)를 먼저 띄우고 그 사이 본 인스턴스를
         # 교체한다. 헬스체크, 롤백, jar 정리는 스크립트가 한다(mono api/deploy/prod/README.md). 종료 코드가 0이 아니면
-        # 이 단계가 실패해 아래 슬랙 알림이 나간다(1 임시 인스턴스 안 뜸, 2 이전 jar로 복구, 3 수동 확인, 4 할인 브랜드가 줄어 멈춤).
+        # 이 단계가 실패해 아래 슬랙 알림이 나간다(1 임시 인스턴스 안 뜸, 2 이전 jar로 복구, 3 수동 확인).
         # 2026-11-02(mono #214): 종료 코드를 남겨 아래 단계가 코드별 문구(deploy/prod/deploy_message.py)로 알린다.
-        # 2026-12-31(mono #598): 할인 브랜드가 기준보다 적으면 4로 멈춘다. 의도한 변화면 수동 실행에서 선택지를 켠다.
-        # push로 돈 배포에는 입력이 없어 늘 꺼져 있다.
         id: deploy
-        env:
-          ACCEPT_FEWER_BRANDS: ${{ inputs.accept_fewer_brands }}
         run: |
           SHA=$(git rev-parse --short HEAD)
           NEW_JAR="$DEPLOY_DIR/delivery-discount-api-$SHA.jar"
           cp build/libs/delivery-discount-api-0.0.1.jar "$NEW_JAR"
-          OPTIONS=()
-          if [ "$ACCEPT_FEWER_BRANDS" = "true" ]; then OPTIONS+=(--accept-fewer-brands); fi
           set +e
-          python3 deploy/prod/stage_deploy.py "$NEW_JAR" --deploy-dir "$DEPLOY_DIR" "${OPTIONS[@]}"
+          python3 deploy/prod/stage_deploy.py "$NEW_JAR" --deploy-dir "$DEPLOY_DIR"
           echo "code=$?" >> "$GITHUB_OUTPUT"
           exit 0
 
